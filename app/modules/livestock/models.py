@@ -16,6 +16,9 @@ class AnimalSpecies(Base):
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    # Relationships
+    breeds = relationship("AnimalBreed", back_populates="species")
+
 
 class AnimalBreed(Base):
     """Breed catalog"""
@@ -29,6 +32,10 @@ class AnimalBreed(Base):
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    # Relationships
+    species = relationship("AnimalSpecies", back_populates="breeds")
+    breeds = relationship("Animal", back_populates="breed")
+
 
 class LivestockGroup(Base):
     """Herd/flock records"""
@@ -38,7 +45,7 @@ class LivestockGroup(Base):
     farm_id = Column(String(36), ForeignKey("farms.id"), nullable=False)
     name = Column(String, nullable=False)
     description = Column(Text)
-    status = Column(String(50), default="active"")
+    status = Column(String(50), default="active")
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -46,6 +53,9 @@ class LivestockGroup(Base):
     # Relationships
     farm = relationship("Farm", back_populates="livestock_groups")
     animals = relationship("Animal", back_populates="livestock_group")
+    production_records = relationship("ProductionRecord", back_populates="livestock_group")
+    feed_allocations = relationship("FeedAllocation", back_populates="livestock_group")
+    feed_consumption = relationship("FeedConsumption", back_populates="livestock_group")
 
 
 class Animal(Base):
@@ -75,6 +85,7 @@ class Animal(Base):
     breed = relationship("AnimalBreed", back_populates="breeds")
     animal_health_records = relationship("AnimalHealthRecord", back_populates="animal")
     animal_weights = relationship("AnimalWeight", back_populates="animal")
+    feed_allocations = relationship("FeedAllocation", back_populates="animal")
     animal_movements_from = relationship(
         "AnimalMovement", foreign_keys=["from_animal_id"]
     )

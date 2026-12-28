@@ -9,6 +9,24 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.database import engine, Base, get_db
 from app.core.config import settings
 
+# Import all models to ensure they're registered with SQLAlchemy
+from app.modules.organizations.models import Organization
+from app.modules.users.models import User
+from app.modules.farms.models import Farm, FarmMember
+from app.modules.crops.models import CropType, CropVariety, CropCycle, CropStage, CropStageLog, CropActivity, SprayRecord, HarvestRecord, CropLoss
+from app.modules.livestock.models import LivestockGroup, Animal, AnimalSpecies, AnimalBreed
+from app.modules.livestock.models_production import ProductionType, ProductionRecord, AnimalWeight, FeedType, FeedAllocation, FeedConsumption
+from app.modules.inventory.models import Product, Warehouse, StockBatch, StockTransaction, PurchaseOrder, PurchaseOrderItem, Supplier
+from app.modules.finance.models import Expense, Income, Budget
+from app.modules.plots.models import Plot
+from app.modules.subscriptions.models import Subscription, SubscriptionPlan
+from app.modules.employees.models import Role, Permission, Employee, Attendance, LeaveRequest, Timesheet
+from app.modules.tasks.models import Task
+from app.modules.ai.models import AIInteraction
+from app.modules.admin.models import AdminUser, AdminSession, SystemSetting, SecurityEvent
+# Procurement models imported directly to avoid conflicts
+from app.modules.reports.models import ReportTemplate, GeneratedReport, DashboardWidget, KPIMetric, KPIValue, ComplianceReport, ExportJob
+
 # Import all module routers
 from app.modules.organizations import router as organizations_router
 from app.modules.authentication import router as auth_router

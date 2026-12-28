@@ -79,7 +79,7 @@ class Expense(Base):
     description = Column(Text)
     reference = Column(String)  # Invoice number, receipt number
     payment_method = Column(String)  # cash, mpesa, bank, etc.
-    status = Column(String(50), default="recorded"")
+    status = Column(String(50), default="recorded")
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -99,7 +99,7 @@ class Income(Base):
     description = Column(Text)
     reference = Column(String)
     payment_method = Column(String)
-    status = Column(String(50), default="recorded"")
+    status = Column(String(50), default="recorded")
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -154,7 +154,7 @@ class Payment(Base):
     method = Column(String)  # cash, mpesa, bank_transfer, card
     reference = Column(String)  # Transaction reference
     payment_date = Column(DateTime, nullable=False)
-    status = Column(String(50), default="completed"")
+    status = Column(String(50), default="completed")
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -170,7 +170,7 @@ class Budget(Base):
     farm_id = Column(String(36), ForeignKey("farms.id"))
     period = Column(String)  # e.g., "2024-Q1", "2024-Annual"
     amount = Column(Numeric(12, 2))
-    status = Column(String(50), default="draft"")
+    status = Column(String(50), default="draft")
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

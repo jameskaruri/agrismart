@@ -1,5 +1,6 @@
 """AgriSmart Livestock Production Models"""
 import uuid
+from datetime import datetime, timezone
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, Text, JSON, ForeignKey, Numeric, Index, func
 from sqlalchemy.orm import relationship
 from app.core.database import Base
@@ -15,6 +16,9 @@ class ProductionType(Base):
     description = Column(Text)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # Relationships
+    records = relationship("ProductionRecord", back_populates="type")
 
 
 class ProductionRecord(Base):
@@ -64,6 +68,10 @@ class FeedType(Base):
     unit_cost = Column(Numeric(10, 2))
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # Relationships
+    allocations = relationship("FeedAllocation", back_populates="feed")
+    consumption_records = relationship("FeedConsumption", back_populates="feed")
 
 
 class FeedAllocation(Base):

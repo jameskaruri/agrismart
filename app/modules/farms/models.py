@@ -57,21 +57,3 @@ class FarmMember(Base):
     farm = relationship("Farm", back_populates="farm_members")
     user = relationship("User", back_populates="farm_assignments")
     role = relationship("Role", back_populates="farm_members")
-
-
-class LivestockGroup(Base):
-    """Herd/flock records"""
-    __tablename__ = "livestock_groups"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    farm_id = Column(String(36), ForeignKey("farms.id"), nullable=False)
-    name = Column(String(100), nullable=False)
-    description = Column(Text)
-    status = Column(String(20), default="active")
-
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-
-    # Relationships
-    farm = relationship("Farm", back_populates="livestock_groups")
-    animals = relationship("Animal", back_populates="livestock_group")

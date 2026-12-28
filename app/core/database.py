@@ -26,7 +26,7 @@ def get_datetime_now():
 
 
 def _build_database_url(database_url: str = None) -> str:
-    """Build database URL, ensuring psycopg2 driver is used"""
+    """Build database URL, ensuring psycopg2 driver is used for PostgreSQL"""
     if database_url is None:
         # Try to get from config
         try:
@@ -45,11 +45,13 @@ def _build_database_url(database_url: str = None) -> str:
         db = settings.POSTGRES_DB
         database_url = f"postgresql://{user}:{password}@{host}:{port}/{db}"
 
-    # Ensure we're using psycopg2 driver for Supabase compatibility
-    if "+psycopg" in database_url:
-        return database_url.replace("+psycopg", "+psycopg2")
-    if "+psycopg2" not in database_url:
-        return database_url.replace("://", "+psycopg2://")
+    # Only use psycopg2 for PostgreSQL URLs
+    if database_url.startswith("postgresql://"):
+        if "+psycopg" in database_url:
+            return database_url.replace("+psycopg", "+psycopg2")
+        if "+psycopg2" not in database_url:
+            return database_url.replace("://", "+psycopg2://")
+    # Leave SQLite and other URLs as-is
     return database_url
 
 

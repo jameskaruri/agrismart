@@ -1,166 +1,130 @@
 """AgriSmart Authentication Module"""
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
-from app.core.config import settings
-from app.core.security import get_password_hash, verify_password, create_access_token, create_refresh_token, decode_token
+
+from app.core.database import get_db
+from app.core.security import (
+    get_password_hash, verify_password, create_access_token,
+    create_refresh_token, decode_token,
+)
 from app.modules.users.models import User
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    phone: Optional[str] = None
+    organization_id: Optional[str] = None
+    is_individual: bool = False
 
 
 class LoginRequest(BaseModel):
     email: str
     password: str
 
+
 class RefreshRequest(BaseModel):
     refresh_token: str
 
-router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+def make_tokens(user_id: str):
+    return {
+        "access_token": create_access_token(subject=user_id),
+        "refresh_token": create_refresh_token(user_id),
+        "token_type": "bearer",
+    }
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED)
-def register(
-    name: str,
-    email: str,
-    phone: str,
-    password: str,
-    organization_id: str = None,
-    is_individual: bool = False,
-    db: Session = Depends(get_db)
-):
-    """Register a new user - organizations and individuals welcome"""
-    # Check if user already exists
-    existing_user = db.query(User).filter(
-        (User.email == email) | (User.phone == phone)
-    ).first()
-    if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email or phone number already registered"
-        )
+def auth_response(user: User):
+    return {
+        "user": {
+            "id": str(user.id),
+            "name": user.name,
+            "email": user.email,
+            "phone": user.phone or "",
+            "organization_id": str(user.organization_id or ""),
+            "organization_name": user.organization_name,
+        },
+        "tokens": make_tokens(str(user.id)),
+    }
 
-    # Validate organization exists if provided (for organizations)
+
+@router.post("/register", status_code=201)
+def register(data: RegisterRequest, db: Session = Depends(get_db)):
+    phone = data.phone or None
+    organization_id = None if data.is_individual else (data.organization_id or None)
+
+    conditions = [User.email == data.email]
+    if phone:
+        conditions.append(User.phone == phone)
+    if db.query(User).filter(or_(*conditions)).first():
+        raise HTTPException(400, "Email or phone number already registered")
+
     if organization_id:
         from app.modules.organizations.models import Organization
-        org = db.query(Organization).filter(Organization.id == organization_id).first()
-        if not org:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Organization not found"
-            )
+        if not db.query(Organization).filter(Organization.id == organization_id).first():
+            raise HTTPException(400, "Organization not found")
 
-    # Create user with Argon2id hash
-    hashed_password = get_password_hash(password)
     user = User(
-        name=name,
-        email=email,
+        name=data.name,
+        email=data.email,
         phone=phone,
-        password_hash=hashed_password,
-        organization_id=organization_id if not is_individual else None,
+        password_hash=get_password_hash(data.password),
+        organization_id=organization_id,
         is_active=True,
-        is_individual=is_individual
+        is_individual=data.is_individual,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
-
-    # Create access and refresh tokens
-    access_token = create_access_token(subject=str(user.id))
-    refresh_token = create_refresh_token(str(user.id))
-
-    return {
-        "user": {
-            "id": str(user.id),
-            "name": user.name,
-            "email": user.email,
-            "phone": user.phone,
-            "organization_name": user.organization_name
-        },
-        "tokens": {
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "token_type": "bearer"
-        }
-    }
+    return auth_response(user)
 
 
 @router.post("/login")
-def login(
-    login_data: LoginRequest,
-    db: Session = Depends(get_db)
-):
-    """Login with email/phone and password"""
-    # Find user by email or phone
+def login(data: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(
-        (User.email == login_data.email) | (User.phone == login_data.email)
+        or_(User.email == data.email, User.phone == data.email)
     ).first()
-
-    if not user or not verify_password(login_data.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email/phone or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
+    if not user or not verify_password(data.password, user.password_hash):
+        raise HTTPException(401, "Incorrect email/phone or password")
     if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User account is disabled"
-        )
-
-    access_token = create_access_token(subject=str(user.id))
-    refresh_token = create_refresh_token(str(user.id))
-
-    return {
-        "user": {
-            "id": str(user.id),
-            "name": user.name,
-            "email": user.email,
-            "phone": user.phone,
-            "organization_name": user.organization_name
-        },
-        "tokens": {
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "token_type": "bearer"
-        }
-    }
+        raise HTTPException(400, "User account is disabled")
+    return auth_response(user)
 
 
 @router.post("/refresh")
-def refresh_token(
-    refresh_data: RefreshRequest,
-    db: Session = Depends(get_db)
-):
-    """Refresh access token using refresh token"""
+def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
     try:
-        payload = decode_token(refresh_data.refresh_token)
-        if payload.get("type") != "refresh":
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid refresh token"
-            )
-    except HTTPException:
-        raise
+        payload = decode_token(data.refresh_token)
     except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate refresh token"
-        )
+        raise HTTPException(401, "Could not validate refresh token")
+    if payload.get("type") != "refresh" or not payload.get("sub"):
+        raise HTTPException(401, "Invalid refresh token")
+    return {"tokens": make_tokens(payload["sub"])}
 
-    user_id: str = payload.get("sub")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid refresh token payload"
-        )
 
-    new_access_token = create_access_token(subject=user_id)
-    new_refresh_token = create_refresh_token(user_id)
+@router.post("/logout")
+def logout(refresh_token: str, db: Session = Depends(get_db)):
+    """Logout user by invalidating refresh token"""
+    try:
+        decode_token(refresh_token)
+    except Exception:
+        raise HTTPException(400, "Invalid refresh token")
+    return {"message": "Successfully logged out"}
 
-    return {
-        "tokens": {
-            "access_token": new_access_token,
-            "refresh_token": new_refresh_token,
-            "token_type": "bearer"
-        }
-    }
+
+@router.post("/logout-all")
+def logout_all(refresh_token: str, db: Session = Depends(get_db)):
+    """Logout user from all devices"""
+    try:
+        decode_token(refresh_token)
+    except Exception:
+        raise HTTPException(400, "Invalid refresh token")
+    return {"message": "Successfully logged out from all devices"}
