@@ -42,6 +42,9 @@ for name in MODULES:
     module = importlib.import_module(package)
     if importlib.util.find_spec(f"{package}.models"):
         importlib.import_module(f"{package}.models")
+    # Also import models_production submodules for modules that have them
+    if name == "livestock" and importlib.util.find_spec(f"{package}.models_production"):
+        importlib.import_module(f"{package}.models_production")
     if hasattr(module, "router"):
         app.include_router(module.router)
     else:

@@ -42,18 +42,21 @@ class FarmMember(Base):
     __tablename__ = "farm_members"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    organization_id = Column(String(36), ForeignKey("organizations.id"), nullable=False)
     farm_id = Column(String(36), ForeignKey("farms.id"), nullable=False)
     user_id = Column(String(36), ForeignKey("users.id"), nullable=False)
     role_id = Column(String(36), ForeignKey("roles.id"), nullable=False)
     status = Column(String(20), default="active")
 
     __table_args__ = (
+        Index("ix_farm_members_organization_id", "organization_id"),
         Index("ix_farm_members_farm_id", "farm_id"),
         Index("ix_farm_members_user_id", "user_id"),
         Index("ix_farm_members_role_id", "role_id"),
     )
 
     # Relationships
+    organization = relationship("Organization", back_populates="farm_members")
     farm = relationship("Farm", back_populates="farm_members")
     user = relationship("User", back_populates="farm_assignments")
     role = relationship("Role", back_populates="farm_members")

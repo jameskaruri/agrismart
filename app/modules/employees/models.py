@@ -88,7 +88,8 @@ class Attendance(Base):
     __tablename__ = "attendance"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    employee_id = Column(String(36), ForeignKey("employees.id"), nullable=False)
+    user_id = Column(String(36), ForeignKey("users.id"), nullable=False)
+    employee_id = Column(String(36), ForeignKey("employees.id"), nullable=True)
     date = Column(DateTime, nullable=False)
     check_in = Column(DateTime)  # Actual check-in time
     check_out = Column(DateTime)  # Actual check-out time
@@ -99,6 +100,7 @@ class Attendance(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
+    user = relationship("User", back_populates="attendance")
     employee = relationship("Employee", back_populates="attendance_records")
 
 
